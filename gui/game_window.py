@@ -1,5 +1,7 @@
 import tkinter as tk
 
+from game.Player import validate_name
+from game.Difficulty import Difficulties
 from game.TheGame import Game
 
 symbols = ['🐕', '🐈', '🐄', '🐟', '🐒', '🦁', '🐻', '🐴', '🐑', '🐔', '🐐', '🐇']
@@ -12,17 +14,104 @@ class GameWindow:
         self.root.geometry("800x700")      
         self.root.resizable(False, False)
 
-        self.start_new_game()
-        self.update_timer()     
+        self.pending = None
+        self.timer_id = None
+
+        self.player_name = ""
+        self.difficulty_choice = tk.StringVar(value="Easy")
+
+        self.show_menu()
+
+    def clear_screen(self):
+        if self.pending is not None:
+            self.root.after_cancel(self.pending)
+            self.pending = None
+        if self.timer_id is not None:
+            self.root.after_cancel(self.timer_id)
+            self.timer_id = None
+        for widget in self.root.winfo_children(): 
+            widget.destroy()
+
+    def show_menu(self):
+        self.clear_screen()
+        menu = tk.Frame(self.root)
+        menu.pack(expand=True)          
+
+        tk.Label(menu, text="Welcome!", font=("Arial", 20)).pack()
+        tk.Label(menu, text="Memory Match Game",
+                 font=("Arial", 32, "bold")).pack(pady=20)
+
+        # Controls
+        tk.Button(menu, text="Start New Game", font=("Arial", 16), width=18,
+                      command=self.show_setup).pack(pady=8)
+        tk.Button(menu, text="Exit", font=("Arial", 16), width=18,
+                      command=self.root.destroy).pack(pady=8)
+
+    def show_setup(self):
+        self.clear_screen()
+        setup = tk.Frame(self.root)
+        setup.pack(expand=True)
+
+        # Player Information
+        tk.Label(setup, text="Your name", font=("Arial", 16)).pack()
+        self.name_entry = tk.Entry(setup, font=("Arial", 16))
+        self.name_entry.insert(0, self.player_name)
+        self.name_entry.pack(pady=5)
+        self.error_label = tk.Label(setup, text="", fg="red")
+        self.error_label.pack()
+
+        # Difficulty Levels
+        for level in Difficulties.keys():
+            tk.Radiobutton(setup, text=level, value=level,
+                           variable=self.difficulty_choice,
+                           font=("Arial", 14)).pack()
+
+        # Controls
+        tk.Button(setup, text="Start Game", font=("Arial", 16),
+                          command=self.on_start).pack(side="left", pady=10)
+        
+        tk.Button(setup, text="Back", font=("Arial", 16),
+                          command=self.show_menu).pack(side="right", pady=10)
+
+    def on_start(self):
+        name = self.name_entry.get()
+        error = validate_name(name)
+
+        if error is None:
+            self.player_name = name.strip()
+            self.start_new_game()
+        else:
+            self.error_label.config(text=error)
+            return
+    
+    def create_board(self):
+        board_frame = tk.Frame(self.game_frame)
+        board_frame.pack(expand=True, pady=5)
+
+        for index in range(len(self.game.board.cards)):
+            button = tk.Button(board_frame, text="?", width=5, height=2,
+                               font=("Segoe UI Emoji", 22),
+                               command=lambda i=index: self.on_card_click(i))
+            columns = self.game.difficulty["columns"]
+            button.grid(row=index // columns, column=index % columns, padx=4, pady=4)
+            self.buttons.append(button)
+
+    def format_time(self):
+        minutes, seconds = divmod(int(self.game.elapsed_time()), 60)
+        hours, minutes = divmod(minutes, 60)
+        return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+
+    def update_timer(self):
+        self.time_label.config(text=f"Time: {self.format_time()}")
+        self.timer_id = self.root.after(200, self.update_timer)
 
     def start_new_game(self):
-        self.game = Game(symbols, difficulty="Hard")
-        self.buttons = []
-        self.pending = None         
+        self.clear_screen()
+        self.game = Game(symbols, self.difficulty_choice.get())
+        self.buttons = []       
 
         self.game_frame = tk.Frame(self.root)
         self.game_frame.pack(expand=True, fill="both")
-        self.result_frame = None
 
         top = tk.Frame(self.game_frame)
         top.pack(fill="x", padx=15, pady=10)     
@@ -38,35 +127,24 @@ class GameWindow:
         self.matched_label = tk.Label(left, text="Matched Pairs: 0", font=font)
         self.unmatched_label = tk.Label(left, text=f"Remaining Pairs: {self.game.calculate_pairs()}", font=font)
         for label in (self.attempts_label, self.matched_label, self.unmatched_label):
-            label.pack(anchor="w")               # align to the left
+            label.pack(anchor="w")            
 
         self.time_label = tk.Label(right, text="Time: 00:00:00", font=font)
         self.score_label = tk.Label(right, text="Score: 0", font=font)
         for label in (self.time_label, self.score_label):
-            label.pack(anchor="e")               # align to the right
+            label.pack(anchor="e")           
 
         # Controls
         controls = tk.Frame(self.game_frame)
         controls.pack(side="bottom", pady=50)
 
         tk.Button(controls, text="Return to main menu", font=("Arial", 14),
-                  command=self.restart).pack(side="left", padx=5) ######## Need adjusing later
+                  command=self.show_menu).pack(side="left", padx=5)
         tk.Button(controls, text="Restart", font=("Arial", 14),
-                  command=self.restart).pack(side="right", padx=5)
+                  command=self.start_new_game).pack(side="right", padx=5)
         
         self.create_board()
-
-    def create_board(self):
-        board_frame = tk.Frame(self.game_frame)
-        board_frame.pack(expand=True, pady=5)
-
-        for index in range(len(self.game.board.cards)):
-            button = tk.Button(board_frame, text="?", width=5, height=2,
-                               font=("Segoe UI Emoji", 22),
-                               command=lambda i=index: self.on_card_click(i))
-            columns = self.game.difficulty["columns"]
-            button.grid(row=index // columns, column=index % columns, padx=4, pady=4)
-            self.buttons.append(button)
+        self.update_timer()
 
     def on_card_click(self, index):
         result = self.game.select_card(index)
@@ -93,25 +171,17 @@ class GameWindow:
         self.matched_label.config(text=f"Matched Pairs: {self.game.matched}")
         self.unmatched_label.config(text=f"Remaining Pairs: {(len(self.game.board.cards) // 2) - (self.game.matched)}")
 
-    def format_time(self):
-        minutes, seconds = divmod(int(self.game.elapsed_time()), 60)
-        hours, minutes = divmod(minutes, 60)
-        return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
-
-    def update_timer(self):
-        self.time_label.config(text=f"Time: {self.format_time()}")
-        self.root.after(200, self.update_timer)
 
     def show_completion(self):
-        self.game_frame.pack_forget()
+        self.clear_screen()
         self.result_frame = tk.Frame(self.root)
         self.result_frame.pack(expand=True)
 
         # Information
         tk.Label(self.result_frame, text="Well done!",
                  font=("Arial", 32)).pack(pady=20)
-        tk.Label(self.result_frame, text="Name: Habiba",
-                 font=("Arial", 20)).pack(pady=5)          ### Name as input later
+        tk.Label(self.result_frame, text=f"Name: {self.player_name}",
+                 font=("Arial", 20)).pack(pady=5)        
         tk.Label(self.result_frame, text=f"Difficulty: {self.game.level}",
                  font=("Arial", 20)).pack(pady=5)           
         
@@ -124,17 +194,9 @@ class GameWindow:
                  font=("Arial", 20)).pack(pady=5)
 
         # Controls
-        tk.Button(self.result_frame, text="Return to main menu", font=("Arial", 16),
-                  command=self.restart).pack(pady=5) ######## Need adjusing later
         tk.Button(self.result_frame, text="Play again", font=("Arial", 16),
-                  command=self.restart).pack(pady=5)
+                  command=self.start_new_game).pack(pady=5)
+        tk.Button(self.result_frame, text="Return to main menu", font=("Arial", 16),
+                  command=self.show_menu).pack(pady=5) 
         tk.Button(self.result_frame, text="Exit", font=("Arial", 16),
                   command=self.root.destroy).pack(pady=5)
-
-    def restart(self):
-        if self.pending is not None:
-            self.root.after_cancel(self.pending)
-        self.game_frame.destroy()
-        if self.result_frame is not None:
-            self.result_frame.destroy()
-        self.start_new_game()
