@@ -1,8 +1,12 @@
 import tkinter as tk
+from pathlib import Path
 
 from game.Player import validate_name
+from leaderboard.storing_data import save_result
 from game.Difficulty import Difficulties
 from game.TheGame import Game
+
+RESULTS_FILE = Path(__file__).parent.parent / "results.json"
 
 symbols = ['🐕', '🐈', '🐄', '🐟', '🐒', '🦁', '🐻', '🐴', '🐑', '🐔', '🐐', '🐇']
 
@@ -127,12 +131,12 @@ class GameWindow:
         self.matched_label = tk.Label(left, text="Matched Pairs: 0", font=font)
         self.unmatched_label = tk.Label(left, text=f"Remaining Pairs: {self.game.calculate_pairs()}", font=font)
         for label in (self.attempts_label, self.matched_label, self.unmatched_label):
-            label.pack(anchor="w")            
+            label.pack(anchor="w")             
 
         self.time_label = tk.Label(right, text="Time: 00:00:00", font=font)
         self.score_label = tk.Label(right, text="Score: 0", font=font)
         for label in (self.time_label, self.score_label):
-            label.pack(anchor="e")           
+            label.pack(anchor="e")               
 
         # Controls
         controls = tk.Frame(self.game_frame)
@@ -153,7 +157,7 @@ class GameWindow:
         if result == "mismatch":
             self.pending = self.root.after(1000, self.hide_cards)
         elif result == "matched" and self.game.is_complete():
-            self.pending = self.root.after(500, self.show_completion)
+            self.pending = self.root.after(500, self.finish_game)
 
     def hide_cards(self):
         self.game.hide_mismatch()
@@ -181,7 +185,7 @@ class GameWindow:
         tk.Label(self.result_frame, text="Well done!",
                  font=("Arial", 32)).pack(pady=20)
         tk.Label(self.result_frame, text=f"Name: {self.player_name}",
-                 font=("Arial", 20)).pack(pady=5)        
+                 font=("Arial", 20)).pack(pady=5)     
         tk.Label(self.result_frame, text=f"Difficulty: {self.game.level}",
                  font=("Arial", 20)).pack(pady=5)           
         
@@ -200,3 +204,16 @@ class GameWindow:
                   command=self.show_menu).pack(pady=5) 
         tk.Button(self.result_frame, text="Exit", font=("Arial", 16),
                   command=self.root.destroy).pack(pady=5)
+
+    def save_result_json(self):
+        save_result(RESULTS_FILE,
+                    {"Player Name": self.player_name,
+                   "Difficulty": self.game.level,
+                   "Score": self.game.score,
+                   "Time": int(self.game.elapsed_time()),
+                   "Attempts": self.game.attempts
+                   })
+
+    def finish_game(self):
+        self.save_result_json()
+        self.show_completion()
