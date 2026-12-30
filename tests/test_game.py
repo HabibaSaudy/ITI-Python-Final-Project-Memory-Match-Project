@@ -2,7 +2,7 @@ import time
 import unittest
 from game.TheGame import Game
 
-symbols = ['🐕', '🐈', '🐄', '🐟', '🐒', '🦁']
+symbols = ['🐕', '🐈', '🐄', '🐟', '🐒', '🦁', '🐻', '🐴', '🐑', '🐔', '🐐', '🐇']
 
 def find_partner(cards, a):
     for i in range(len(cards)):
@@ -16,7 +16,7 @@ def find_different(cards, a):
 
 class TestBoard(unittest.TestCase):
     def test_third_card_is_ignored(self):
-        game = Game(symbols)
+        game = Game(symbols, "Easy")
         a = 0
         b = find_different(game.board.cards , a)
         c = next(i for i in range(len(game.board.cards)) if i not in (a, b))
@@ -27,7 +27,7 @@ class TestBoard(unittest.TestCase):
         self.assertEqual(game.board.cards[c].state, "hidden")
 
     def test_cards_correctly_mathced(self):
-        game = Game(symbols)
+        game = Game(symbols, "Easy")
         a = 0
         game.select_card(a)
         b = find_partner(game.board.cards, a)
@@ -37,7 +37,7 @@ class TestBoard(unittest.TestCase):
         
 
     def test_mismatch_case(self):
-        game = Game(symbols)
+        game = Game(symbols, "Easy")
         a = 0
         b = find_different(game.board.cards , a)
         game.select_card(a)
@@ -46,7 +46,7 @@ class TestBoard(unittest.TestCase):
         self.assertEqual(game.board.cards[b].state, "revealed")         
 
     def test_hide_mismatch_case(self):
-        game = Game(symbols)
+        game = Game(symbols, "Easy")
         a = 0
         b = find_different(game.board.cards , a)
         game.select_card(a)
@@ -57,7 +57,7 @@ class TestBoard(unittest.TestCase):
 
 
     def test_outputs(self):
-        game = Game(symbols)
+        game = Game(symbols, "Easy")
         a = 0
         result = game.select_card(a)
         self.assertEqual(result, "first")
@@ -82,17 +82,31 @@ class TestBoard(unittest.TestCase):
         self.assertEqual(game.board.cards[d].state, "hidden")     
 
     def test_timer_not_started(self):
-        game = Game(symbols)
+        game = Game(symbols, "Easy")
         self.assertEqual(game.elapsed_time(), 0)
 
     def test_time_stops_after_completion(self):
-        game = Game(["A"])
-        game.select_card(0)
-        game.select_card(1)
+        game = Game(symbols, "Easy")
+
+        cards = game.board.cards
+
+        for index, card in enumerate(cards):
+            if card.state == "hidden":
+                matching_index = next(
+                    i for i in range(index + 1, len(cards))
+                    if cards[i].value == card.value
+                )
+
+                game.select_card(index)
+                game.select_card(matching_index)
+
+        self.assertTrue(game.is_complete())
+
         first = game.elapsed_time()
         time.sleep(0.05)
-        self.assertEqual(game.elapsed_time(), first)     
 
+        self.assertEqual(game.elapsed_time(), first) 
+    
 
 if __name__ == "__main__":
     unittest.main()
