@@ -1,8 +1,10 @@
 import tkinter as tk
+from tkinter import ttk
 from pathlib import Path
 
 from game.Player import validate_name
-from leaderboard.storing_data import save_result
+from leaderboard.storing_data import load_results, save_result
+from leaderboard.Leaderboard import rank_results
 from game.Difficulty import Difficulties
 from game.TheGame import Game
 
@@ -48,6 +50,8 @@ class GameWindow:
         # Controls
         tk.Button(menu, text="Start New Game", font=("Arial", 16), width=18,
                       command=self.show_setup).pack(pady=8)
+        tk.Button(menu, text="View Leaderboard", font=("Arial", 16), width=18,
+                      command=lambda: self.show_leaderboard(self.show_menu)).pack(pady=8) 
         tk.Button(menu, text="Exit", font=("Arial", 16), width=18,
                       command=self.root.destroy).pack(pady=8)
 
@@ -100,13 +104,13 @@ class GameWindow:
             button.grid(row=index // columns, column=index % columns, padx=4, pady=4)
             self.buttons.append(button)
 
-    def format_time(self):
-        minutes, seconds = divmod(int(self.game.elapsed_time()), 60)
+    def format_time(self, total):
+        minutes, seconds = divmod(int(total), 60)
         hours, minutes = divmod(minutes, 60)
         return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
 
     def update_timer(self):
-        self.time_label.config(text=f"Time: {self.format_time()}")
+        self.time_label.config(text=f"Time: {self.format_time(self.game.elapsed_time())}")
         self.timer_id = self.root.after(200, self.update_timer)
 
     def start_new_game(self):
@@ -175,7 +179,6 @@ class GameWindow:
         self.matched_label.config(text=f"Matched Pairs: {self.game.matched}")
         self.unmatched_label.config(text=f"Remaining Pairs: {(len(self.game.board.cards) // 2) - (self.game.matched)}")
 
-
     def show_completion(self):
         self.clear_screen()
         self.result_frame = tk.Frame(self.root)
@@ -192,7 +195,7 @@ class GameWindow:
         # Statistcs
         tk.Label(self.result_frame, text=f"Attempts: {self.game.attempts}",
                  font=("Arial", 20)).pack(pady=5)
-        tk.Label(self.result_frame, text=f"Time: {self.format_time()}",
+        tk.Label(self.result_frame, text=f"Time: {self.format_time(self.game.elapsed_time())}",
                  font=("Arial", 20)).pack(pady=5)
         tk.Label(self.result_frame, text=f"Score: {self.game.score}",
                  font=("Arial", 20)).pack(pady=5)
@@ -202,6 +205,8 @@ class GameWindow:
                   command=self.start_new_game).pack(pady=5)
         tk.Button(self.result_frame, text="Return to main menu", font=("Arial", 16),
                   command=self.show_menu).pack(pady=5) 
+        tk.Button(self.result_frame, text="View Leaderboard", font=("Arial", 16), width=18,
+                              command=lambda: self.show_leaderboard(self.show_completion)).pack(pady=8) 
         tk.Button(self.result_frame, text="Exit", font=("Arial", 16),
                   command=self.root.destroy).pack(pady=5)
 
@@ -217,3 +222,38 @@ class GameWindow:
     def finish_game(self):
         self.save_result_json()
         self.show_completion()
+
+    def create_table(self, parent, ranked):
+        columns = ("Rank", "Name", "Score", "Time", "Attempts")
+        table = ttk.Treeview(parent, columns=columns, show="headings")
+
+        for column in columns:
+            table.heading(column, text=column)
+            table.column(column, width=120, anchor="center")
+
+        for rank, r in enumerate(ranked, start=1):
+            table.insert("", "end", values=(
+                rank, r["Player Name"], r["Score"],
+                self.format_time(r["Time"]), r["Attempts"]))
+
+        table.pack(expand=True, fill="both")
+
+    def show_leaderboard(self, go_back):       
+        self.clear_screen()
+        
+        tk.Label(self.root, text="Leaderboard",
+                 font=("Arial", 20)).pack(pady=40)
+
+        # Controls
+        tk.Button(self.root, text="Back", command=go_back).pack(side="bottom", pady=15)
+
+        # Leaderboard Table
+        notebook = ttk.Notebook(self.root)
+        notebook.pack(expand=True, fill="both", padx=20)
+
+        results = load_results(RESULTS_FILE)
+
+        for level in Difficulties:              # one tab per difficulty
+            tab = tk.Frame(notebook)
+            notebook.add(tab, text=level)
+            self.create_table(tab, rank_results(results, level))
