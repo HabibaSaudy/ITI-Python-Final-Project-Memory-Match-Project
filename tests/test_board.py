@@ -1,5 +1,5 @@
 import unittest
-from game.Board import Board
+from game.board import Board
 
 class TestBoard(unittest.TestCase):
     def test_generating_board(self):
@@ -27,6 +27,15 @@ class TestBoard(unittest.TestCase):
             card.mark_matched()
         self.assertEqual(board.all_matched(), True)
 
+    def test_board_is_shuffled(self):
+        symbols = ["A", "B", "C"]
+
+        original = ["A", "A", "B", "B", "C", "C"]
+        board = Board(symbols)
+
+        shuffled = [card.value for card in board.cards]
+
+        self.assertNotEqual(original, shuffled)
 
 if __name__ == "__main__":
     unittest.main()

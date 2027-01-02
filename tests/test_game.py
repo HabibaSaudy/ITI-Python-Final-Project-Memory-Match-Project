@@ -1,6 +1,6 @@
 import time
 import unittest
-from game.TheGame import Game
+from game.the_game import Game
 
 symbols = ['🐕', '🐈', '🐄', '🐟', '🐒', '🦁', '🐻', '🐴', '🐑', '🐔', '🐐', '🐇']
 

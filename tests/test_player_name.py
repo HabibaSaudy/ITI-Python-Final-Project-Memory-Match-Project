@@ -1,5 +1,5 @@
 import unittest
-from game.Player import validate_name
+from game.player import validate_name
 
 
 class TestPlayerName(unittest.TestCase):

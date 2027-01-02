@@ -1,16 +1,12 @@
 import os
-import random
 import time
-from pathlib import Path
 
-from game.Difficulty import Difficulties
-from game.Player import validate_name
-from game.TheGame import Game
-from leaderboard.Leaderboard import rank_results
+from game.difficulty import DIFFICULTIES
+from game.player import validate_name
+from game.the_game import Game
+from leaderboard.leaderboard import rank_results
 from leaderboard.storing_data import load_results, save_result
-
-RESULTS_FILE = Path(__file__).parent / "results.json"
-SYMBOLS = ['🐕', '🐈', '🐄', '🐟', '🐒', '🦁', '🐻', '🐴', '🐑', '🐔', '🐐', '🐇']
+from gui.configuration import RESULTS_FILE, symbols
 
 
 def show_board(game, message=""):
@@ -36,14 +32,14 @@ def ask_name():
 def ask_difficulty():
     while True:
         level = input("Easy, Medium or Hard: ").strip().title()
-        if level in Difficulties:
+        if level in DIFFICULTIES:
             return level
         print("Unknown difficulty.")
 
 
 def main():
     name, level = ask_name(), ask_difficulty()
-    game = Game(random.sample(SYMBOLS, len(SYMBOLS)), level)
+    game = Game(symbols, level)
     total, message = len(game.board.cards), ""
 
     while not game.is_complete():
@@ -63,15 +59,12 @@ def main():
 
     seconds = int(game.elapsed_time())
     show_board(game, f"Well done, {name}! Time: {seconds} s")
-    try:
-        save_result(RESULTS_FILE, {
-            "Player Name": name, "Difficulty": level, "Score": game.score,
-            "Time": seconds, "Attempts": game.attempts})
-        ranked = rank_results(load_results(RESULTS_FILE), level)
-        for rank, r in enumerate(ranked[:5], start=1):
-            print(f"{rank}. {r['Player Name']}  {r['Score']}")
-    except (OSError, ValueError):
-        print("Could not save or read the results.")
+    save_result(RESULTS_FILE, {
+        "Player Name": name, "Difficulty": level, "Score": game.score,
+        "Time": seconds, "Attempts": game.attempts})
+    ranked = rank_results(load_results(RESULTS_FILE), level)
+    for rank, r in enumerate(ranked[:5], start=1):
+        print(f"{rank}. {r['Player Name']}  {r['Score']}")
 
 
 if __name__ == "__main__":

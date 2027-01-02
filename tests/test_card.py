@@ -1,5 +1,5 @@
 import unittest
-from game.Card import Card
+from game.card import Card
 
 class TestCard(unittest.TestCase):
     def test_new_card_is_hidden(self):
